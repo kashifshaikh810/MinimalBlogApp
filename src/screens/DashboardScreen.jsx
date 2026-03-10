@@ -26,7 +26,7 @@ const BORDER = 'rgba(255,255,255,0.08)';
 
 const DashboardScreen = () => {
   const navigation = useNavigation();
-  const { user } = useAuth();
+  const { user, signout } = useAuth();
   const [activeTab, setActiveTab] = useState('Overview');
   const [userPosts, setUserPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,6 +35,29 @@ const DashboardScreen = () => {
   useEffect(() => {
     fetchUserPosts();
   }, []);
+
+  // Handle logout
+  const handleLogout = async () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Logout', style: 'destructive', onPress: async () => {
+          try {
+            await signout();
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'Auth' }],
+            });
+          } catch (error) {
+            console.error('Logout error:', error);
+            Alert.alert('Error', 'Failed to logout. Please try again.');
+          }
+        }}
+      ]
+    );
+  };
 
   // Refresh posts when screen comes into focus
   useFocusEffect(
@@ -225,6 +248,12 @@ const DashboardScreen = () => {
             <Text style={styles.userName}>{user?.name || 'Guest User'}</Text>
             <Text style={styles.userRole}>{user?.email || 'No email'}</Text>
           </View>
+          <TouchableOpacity 
+            style={styles.logoutButton}
+            onPress={handleLogout}
+          >
+            <Text style={styles.logoutButtonText}>Logout</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -493,6 +522,21 @@ const styles = StyleSheet.create({
   userRole: {
     color: MUTED,
     fontSize: 14,
+  },
+  logoutButton: {
+    backgroundColor: 'rgba(255, 59, 48, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 59, 48, 0.3)',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  logoutButtonText: {
+    color: '#FF3B30',
+    fontSize: 12,
+    fontWeight: '600',
   },
   tabs: {
     flexDirection: 'row',

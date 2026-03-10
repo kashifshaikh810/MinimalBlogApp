@@ -31,11 +31,15 @@ const api = axios.create({
 
 // Request interceptor
 api.interceptors.request.use(
-  (config) => {
-    // Add auth token here if needed
-    const token = storage.getItem('authToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+  async (config) => {
+    try {
+      // Add auth token here if needed
+      const token = await storage.getItem('authToken');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (error) {
+      console.error('Request interceptor error:', error);
     }
     return config;
   },
@@ -49,7 +53,7 @@ api.interceptors.response.use(
   (response) => {
     return response;
   },
-  (error) => {
+  async (error) => {
     // Handle common errors here
     let errorMessage = 'Something went wrong. Please try again.';
     
@@ -64,8 +68,12 @@ api.interceptors.response.use(
         case 401:
           errorMessage = data?.message || 'Authentication failed. Please login again.';
           // Handle unauthorized - clear token, redirect to login
-          storage.removeItem('authToken');
-          storage.removeItem('user');
+          try {
+            await storage.removeItem('authToken');
+            await storage.removeItem('user');
+          } catch (storageError) {
+            console.error('Storage cleanup error:', storageError);
+          }
           break;
         case 403:
           errorMessage = data?.message || 'Access denied. You don\'t have permission.';
@@ -97,14 +105,7 @@ api.interceptors.response.use(
         const validationErrors = Object.values(data.errors).flat();
         errorMessage = validationErrors.join(', ') || 'Validation error.';
       }
-      
     } else if (error.request) {
-      // Request was made but no response received
-      errorMessage = 'Network error. Please check your internet connection.';
-    } else if (error.code === 'ECONNABORTED') {
-      // Request timeout
-      errorMessage = 'Request timeout. Please try again.';
-    } else if (error.code === 'NETWORK_ERROR') {
       // Network error
       errorMessage = 'Network error. Please check your internet connection.';
     }

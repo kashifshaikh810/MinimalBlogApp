@@ -40,9 +40,22 @@ export const AuthProvider = ({ children }) => {
     try {
       setIsLoading(true);
       
+      // Input validation
+      if (!email || !password) {
+        return { success: false, error: 'Email and password are required' };
+      }
+      
+      if (!email.includes('@')) {
+        return { success: false, error: 'Invalid email format' };
+      }
+      
+      if (password.length < 6) {
+        return { success: false, error: 'Password must be at least 6 characters' };
+      }
+      
       const response = await authAPI.login(email, password);
       
-      if (response.success) {
+      if (response?.success && response?.user) {
         setUser(response.user);
         await AsyncStorage.setItem('user', JSON.stringify(response.user));
         
@@ -53,13 +66,13 @@ export const AuthProvider = ({ children }) => {
         
         return { success: true };
       } else {
-        return { success: false, error: response.message || 'Invalid credentials' };
+        return { success: false, error: response?.message || 'Invalid credentials' };
       }
     } catch (error) {
       console.error('Login error:', error);
       return { 
         success: false, 
-        error: error.message || 'Login failed. Please try again.' 
+        error: error?.message || 'Login failed. Please try again.' 
       };
     } finally {
       setIsLoading(false);
@@ -70,9 +83,26 @@ export const AuthProvider = ({ children }) => {
     try {
       setIsLoading(true);
       
+      // Input validation
+      if (!name || !email || !password) {
+        return { success: false, error: 'Name, email, and password are required' };
+      }
+      
+      if (name.trim().length < 2) {
+        return { success: false, error: 'Name must be at least 2 characters' };
+      }
+      
+      if (!email.includes('@')) {
+        return { success: false, error: 'Invalid email format' };
+      }
+      
+      if (password.length < 6) {
+        return { success: false, error: 'Password must be at least 6 characters' };
+      }
+      
       const response = await authAPI.register(name, email, password);
       
-      if (response.success) {
+      if (response?.success && response?.user) {
         setUser(response.user);
         await AsyncStorage.setItem('user', JSON.stringify(response.user));
         
@@ -83,13 +113,13 @@ export const AuthProvider = ({ children }) => {
         
         return { success: true };
       } else {
-        return { success: false, error: response.message || 'Registration failed' };
+        return { success: false, error: response?.message || 'Registration failed' };
       }
     } catch (error) {
       console.error('Signup error:', error);
       return { 
         success: false, 
-        error: error.message || 'Signup failed. Please try again.' 
+        error: error?.message || 'Signup failed. Please try again.' 
       };
     } finally {
       setIsLoading(false);
@@ -100,38 +130,43 @@ export const AuthProvider = ({ children }) => {
     try {
       // Call logout API
       await authAPI.logout();
-      
-      // Clear local storage
-      setUser(null);
-      await AsyncStorage.removeItem('user');
-      await AsyncStorage.removeItem('authToken');
     } catch (error) {
       console.error('Signout error:', error);
-      // Still clear local data even if API call fails
+      // Continue with local cleanup even if API call fails
+    } finally {
+      // Always clear local storage
       setUser(null);
-      await AsyncStorage.removeItem('user');
-      await AsyncStorage.removeItem('authToken');
+      try {
+        await AsyncStorage.multiRemove(['user', 'authToken']);
+      } catch (storageError) {
+        console.error('Storage cleanup error:', storageError);
+      }
     }
   };
 
   const updateProfile = async (profileData) => {
     try {
+      // Input validation
+      if (!profileData || typeof profileData !== 'object') {
+        return { success: false, error: 'Invalid profile data' };
+      }
+      
       const response = await authAPI.updateProfile(profileData);
       
-      if (response.success) {
-        const updatedUser = { ...user, ...profileData };
+      if (response?.success && response?.user) {
+        const updatedUser = { ...user, ...response.user };
         setUser(updatedUser);
         await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
         
         return { success: true };
       } else {
-        return { success: false, error: response.message || 'Profile update failed' };
+        return { success: false, error: response?.message || 'Profile update failed' };
       }
     } catch (error) {
       console.error('Profile update error:', error);
       return { 
         success: false, 
-        error: error.message || 'Profile update failed. Please try again.' 
+        error: error?.message || 'Profile update failed. Please try again.' 
       };
     }
   };

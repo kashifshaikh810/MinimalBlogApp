@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,34 +15,18 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { postsAPI } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
+import { formatDate } from '../utils';
+import { COLORS } from '../constants';
 
 const { width, height } = Dimensions.get('window');
 const CARD_GAP = 12;
 const H_PADDING = 16;
 const CARD_W = (width - (H_PADDING * 2) - CARD_GAP) / 2;
 
-// Utility function to format date
-const formatDate = (dateString) => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  });
-};
-
 // Mobile-responsive dimensions
 const isSmallScreen = width < 375;
 const isMediumScreen = width >= 375 && width < 414;
 const isLargeScreen = width >= 414;
-
-const PURPLE = '#A855F7';
-const BG = '#07070A';
-const CARD = '#121218';
-const CARD2 = '#0F0F15';
-const TEXT = '#EDEDF6';
-const MUTED = '#A3A3B2';
-const BORDER = 'rgba(255,255,255,0.08)';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
@@ -67,22 +51,22 @@ const HomeScreen = () => {
       console.log('👍 Liking post:', postId);
       const response = await postsAPI.likePost(postId);
       console.log('👍 Like response:', response);
-      
+
       // Update posts state immediately with optimistic update
-      setPosts(prevPosts => 
+      setPosts(prevPosts =>
         prevPosts.map(post => {
           if (post._id === postId) {
             const currentUserId = getCurrentUserId();
             const likesArray = Array.isArray(post?.likes) ? post.likes : [];
-            
+
             // Check if current user already liked this post
             const isLiked = likesArray.includes(currentUserId);
-            
+
             // Create new likes array (add or remove current user ID)
-            const newLikesArray = isLiked 
+            const newLikesArray = isLiked
               ? likesArray.filter(id => id !== currentUserId) // Remove user ID (unlike)
               : [...likesArray, currentUserId]; // Add user ID (like)
-            
+
             console.log('📊 Like update:', {
               currentUserId,
               isLiked: !isLiked,
@@ -91,7 +75,7 @@ const HomeScreen = () => {
               oldCount: likesArray.length,
               newCount: newLikesArray.length
             });
-            
+
             return {
               ...post,
               likes: newLikesArray
@@ -123,7 +107,7 @@ const HomeScreen = () => {
       setError(null);
       const response = await postsAPI.getAll();
       console.log('📝 Posts response:', response);
-      
+
       let allPosts = [];
       if (response?.success && response?.posts) {
         allPosts = response.posts;
@@ -132,7 +116,7 @@ const HomeScreen = () => {
       } else if (response?.data) {
         allPosts = Array.isArray(response.data) ? response.data : [];
       }
-      
+
       console.log('📝 Posts fetched:', allPosts.length, 'posts');
       setPosts(allPosts);
     } catch (err) {
@@ -178,7 +162,7 @@ const HomeScreen = () => {
     const articles = posts.length;
     const cats = Math.max(categories.length - 1, 0);
     // readers dummy (if you have from API replace)
-    const readers = 5000;
+    const readers = 23;
     return { articles, cats, readers };
   }, [posts, categories]);
 
@@ -229,7 +213,7 @@ const HomeScreen = () => {
           </TouchableOpacity>
 
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>M</Text>
+            <Text style={styles.avatarText}>{(user?.name || 'A')[0]?.toUpperCase()}</Text>
           </View>
         </View>
       </View>
@@ -240,7 +224,7 @@ const HomeScreen = () => {
         <Text style={styles.heroKicker}>WELCOME TO MINIMALBLOG</Text>
 
         <Text style={styles.heroTitle}>
-          Stories that <Text style={{ color: PURPLE }}>inspire</Text>{'\n'}
+          Stories that <Text style={{ color: COLORS.textMuted, }}>inspire</Text>{'\n'}
           and inform.
         </Text>
 
@@ -262,7 +246,7 @@ const HomeScreen = () => {
         <View style={styles.statsRow}>
           <StatBox value={`${stats.articles}+`} label="ARTICLES" />
           <StatBox value={`${stats.cats}`} label="CATEGORIES" />
-          <StatBox value={`5K+`} label="READERS" />
+          <StatBox value={`${stats.readers}`} label="READERS" />
         </View>
       </View>
 
@@ -298,7 +282,7 @@ const HomeScreen = () => {
     </View>
   );
 
-  const renderPostItem = ({ item, index }) => {
+  const renderPostItem = useCallback(({ item, index }) => {
     const img = getPostImage(item);
     const category = getCategoryName(item);
     const postId = item?._id;
@@ -316,7 +300,7 @@ const HomeScreen = () => {
             <Image source={{ uri: img }} style={styles.cardImage} resizeMode="cover" />
           ) : (
             <View style={[styles.cardImage, styles.cardImagePlaceholder]}>
-              <Text style={{ color: MUTED, fontSize: 12 }}>No Image</Text>
+              <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>No Image</Text>
             </View>
           )}
 
@@ -359,12 +343,12 @@ const HomeScreen = () => {
               </Text>
             </View>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.likeButton}
               onPress={() => handleLike(item?._id, item?.likes)}
             >
               <Text style={[
-                styles.heartIcon, 
+                styles.heartIcon,
                 { color: Array.isArray(item?.likes) && item.likes.includes(getCurrentUserId()) ? '#FF0000' : '#FFFFFF' }
               ]}>
                 {Array.isArray(item?.likes) && item.likes.includes(getCurrentUserId()) ? '❤️' : '🤍'}
@@ -374,20 +358,18 @@ const HomeScreen = () => {
               </Text>
             </TouchableOpacity>
           </View>
-
-          <Text style={styles.readLink}>Read →</Text>
         </View>
       </TouchableOpacity>
     );
-  };
+  }, [CARD_W, onOpenPost, handleLike, getCurrentUserId]);
 
   if (loading && posts.length === 0) {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar barStyle="light-content" />
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={PURPLE} />
-          <Text style={{ color: MUTED, marginTop: 12 }}>Loading posts...</Text>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={{ color: COLORS.textMuted, marginTop: 12 }}>Loading posts...</Text>
         </View>
       </SafeAreaView>
     );
@@ -432,7 +414,7 @@ const HomeScreen = () => {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={{ padding: 24 }}>
-              <Text style={{ color: MUTED, textAlign: 'center' }}>
+              <Text style={{ color: COLORS.textMuted, textAlign: 'center' }}>
                 No posts found in this category.
               </Text>
             </View>
@@ -444,8 +426,8 @@ const HomeScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: BG, },
-  bg: { flex: 1, backgroundColor: BG },
+  safe: { flex: 1, backgroundColor: COLORS.background },
+  bg: { flex: 1, backgroundColor: COLORS.background },
 
   bgGlow1: {
     position: 'absolute',
@@ -454,7 +436,7 @@ const styles = StyleSheet.create({
     width: 320,
     height: 320,
     borderRadius: 320,
-    backgroundColor: PURPLE,
+    backgroundColor: COLORS.primary,
     opacity: 0.12,
   },
   bgGlow2: {
@@ -464,7 +446,7 @@ const styles = StyleSheet.create({
     width: 360,
     height: 360,
     borderRadius: 360,
-    backgroundColor: PURPLE,
+    backgroundColor: COLORS.primary,
     opacity: 0.08,
   },
 
@@ -482,12 +464,12 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 8,
-    backgroundColor: PURPLE,
+    backgroundColor: COLORS.primary,
     opacity: 0.95,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  brandText: { color: TEXT, fontSize: 16, fontWeight: '700' },
+  brandText: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
 
   topbarRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   writeBtn: {
@@ -497,19 +479,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(168,85,247,0.18)',
     borderWidth: 1,
     borderColor: 'rgba(168,85,247,0.28)',
-  },
-  writeBtnText: { color: TEXT, fontWeight: '700', fontSize: 12 },
+  },  
+  writeBtnText: { color: COLORS.text, fontWeight: '700', fontSize: 12 },
   avatar: {
     width: 30,
     height: 30,
     borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: TEXT, fontWeight: '800' },
+  avatarText: { color: COLORS.text, fontWeight: '800' },
 
   heroWrap: {
     marginTop: 8,
@@ -517,7 +499,7 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: 'rgba(255,255,255,0.02)',
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
     overflow: 'hidden',
   },
   heroGlow: {
@@ -527,7 +509,7 @@ const styles = StyleSheet.create({
     width: 220,
     height: 220,
     borderRadius: 220,
-    backgroundColor: PURPLE,
+    backgroundColor: COLORS.primary,
     opacity: 0.12,
   },
   heroKicker: {
@@ -538,20 +520,20 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   heroTitle: {
-    color: TEXT,
+    color: COLORS.text,
     fontSize: isSmallScreen ? 24 : isMediumScreen ? 28 : 30,
     lineHeight: isSmallScreen ? 28 : 34,
     fontWeight: '800',
   },
   heroSub: {
     marginTop: 10,
-    color: MUTED,
+    color: COLORS.textMuted,
     fontSize: isSmallScreen ? 12 : 13,
     lineHeight: isSmallScreen ? 17 : 19,
   },
   heroBtns: { flexDirection: 'row', gap: 10, marginTop: 14 },
   primaryBtn: {
-    backgroundColor: PURPLE,
+    backgroundColor: COLORS.primary,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 999,
@@ -563,9 +545,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
   },
-  secondaryBtnText: { color: TEXT, fontWeight: '800', fontSize: 12 },
+  secondaryBtnText: { color: COLORS.text, fontWeight: '800', fontSize: 12 },
 
   statsRow: {
     marginTop: 14,
@@ -578,14 +560,14 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.03)',
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
     alignItems: 'center',
   },
-  statValue: { color: TEXT, fontSize: 18, fontWeight: '900' },
-  statLabel: { marginTop: 2, color: MUTED, fontSize: 10, letterSpacing: 1 },
+  statValue: { color: COLORS.text, fontSize: 18, fontWeight: '900' },
+  statLabel: { marginTop: 2, color: COLORS.textMuted, fontSize: 10, letterSpacing: 1 },
 
   sectionHead: { marginTop: 16, marginBottom: 10 },
-  sectionTitle: { color: MUTED, fontSize: 11, letterSpacing: 1.4, fontWeight: '800' },
+  sectionTitle: { color: COLORS.textMuted, fontSize: 11, letterSpacing: 1.4, fontWeight: '800' },
 
   chipsRow: {
     flexDirection: 'row',
@@ -599,19 +581,19 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
   },
   chipActive: {
     backgroundColor: 'rgba(168,85,247,0.18)',
     borderColor: 'rgba(168,85,247,0.35)',
   },
-  chipText: { color: MUTED, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  chipTextActive: { color: TEXT },
+  chipText: { color: COLORS.textMuted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  chipTextActive: { color: COLORS.text },
 
   card: {
-    backgroundColor: CARD,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
     borderRadius: 16,
     overflow: 'hidden',
     marginBottom: CARD_GAP,
@@ -621,7 +603,7 @@ const styles = StyleSheet.create({
   cardImage: {
     width: '100%',
     height: isSmallScreen ? 90 : 110,
-    backgroundColor: CARD2
+    backgroundColor: COLORS.card2
   },
   cardImagePlaceholder: { justifyContent: 'center', alignItems: 'center' },
 
@@ -636,7 +618,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(168,85,247,0.30)',
   },
-  badgeText: { color: TEXT, fontSize: 9, fontWeight: '900', letterSpacing: 0.6 },
+  badgeText: { color: COLORS.text, fontSize: 9, fontWeight: '900', letterSpacing: 0.6 },
 
   cardBody: {
     padding: isSmallScreen ? 10 : 12
@@ -647,13 +629,13 @@ const styles = StyleSheet.create({
     marginBottom: 6
   },
   cardTitle: {
-    color: TEXT,
+    color: COLORS.text,
     fontSize: isSmallScreen ? 12 : 13,
     fontWeight: '900',
     marginBottom: 6
   },
   cardExcerpt: {
-    color: MUTED,
+    color: COLORS.textMuted,
     fontSize: isSmallScreen ? 10 : 11,
     lineHeight: isSmallScreen ? 14 : 16
   },
@@ -671,7 +653,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -681,8 +663,8 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 8,
   },
-  smallAvatarText: { color: TEXT, fontWeight: '900', fontSize: 11 },
-  authorName: { color: 'rgba(255,255,255,0.70)', fontSize: 11, flex: 1 },
+  smallAvatarText: { color: COLORS.text, fontWeight: '900', fontSize: 11 },
+  authorName: { color: COLORS.textMuted, fontSize: 11, flex: 1 },
 
   likeButton: {
     flexDirection: 'row',
@@ -693,12 +675,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   likeCount: {
-    color: MUTED,
+    color: COLORS.textMuted,
     fontSize: 11,
     fontWeight: '600',
   },
 
-  readLink: { color: PURPLE, fontWeight: '900', fontSize: 11 },
+  readLink: { color: COLORS.purple, fontWeight: '900', fontSize: 11 },
 
   footerSection: {
     alignItems: 'center',
@@ -707,21 +689,21 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   aboutUsButton: {
-    backgroundColor: CARD,
+    backgroundColor: COLORS.card,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: COLORS.border,
     marginBottom: 12,
   },
   aboutUsText: {
-    color: TEXT,
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: '600',
   },
   footerCopyright: {
-    color: MUTED,
+    color: COLORS.textMuted,
     fontSize: 12,
     textAlign: 'center',
   },
